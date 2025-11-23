@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>TrueBits OCR MAX Engine – Protected</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Tesseract.js core -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top left, #1e293b 0, #020617 55%);
+      color: #e5e7eb;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Shared card + layout styles */
+    header {
+      padding: 0.9rem 1.3rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      background: linear-gradient(90deg, #1d4ed8, #22c55e);
+      box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.3rem;
+    }
+    header small {
+      font-size: 0.78rem;
+      opacity: 0.92;
+    }
+    .header-right {
+      text-align: right;
+      font-size: 0.78rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.08rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      background: rgba(15,23,42,0.35);
+      border: 1px solid rgba(191,219,254,0.6);
+      color: #e0f2fe;
+      gap: 0.25rem;
+    }
+
+    .container {
+      max-width: 1180px;
+      width: 100%;
+      margin: 1.2rem auto 1.6rem;
+      padding: 0 0.9rem;
+      flex: 1;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.75fr);
+      gap: 1rem;
+    }
+    @media (max-width: 900px) {
+      .grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .card {
+      background: radial-gradient(circle at top left, rgba(37,99,235,0.16), rgba(15,23,42,0.96));
+      border-radius: 1rem;
+      padding: 0.9rem 1rem;
+      border: 1px solid rgba(148,163,184,0.45);
+      box-shadow: 0 14px 40px rgba(15,23,42,0.75);
+    }
+    .card h2 {
+      margin: 0 0 0.25rem;
+      font-size: 1rem;
+    }
+    .card small {
+      font-size: 0.78rem;
+      color: #a5b4fc;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.6rem;
+      align-items: center;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: #cbd5f5;
+      display: block;
+      margin-bottom: 0.15rem;
+    }
+
+    input[type="file"],
+    select,
+    input[type="range"],
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 0.4rem 0.5rem;
+      border-radius: 0.6rem;
+      border: 1px solid #4b5563;
+      background: #020617;
+      color: #e5e7eb;
+      font-size: 0.82rem;
+    }
+
+    input[type="range"] {
+      padding: 0.15rem 0.25rem;
+      cursor: pointer;
+    }
+
+    button.btn {
+      border: none;
+      border-radius: 999px;
+      padding: 0.45rem 0.95rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: #22c55e;
+      color: #020617;
+      font-weight: 600;
+    }
+    button.btn.secondary {
+      background: #020617;
+      color: #e5e7eb;
+      border: 1px solid #4b5563;
+      font-weight: 500;
+    }
+    button.btn.small {
+      padding: 0.3rem 0.75rem;
+      font-size: 0.76rem;
+    }
+    button.btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.08rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      border: 1px solid rgba(148,163,184,0.6);
+      background: rgba(15,23,42,0.7);
+      color: #cbd5f5;
+    }
+    .status-badge {
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .lang-group {
+      border-radius: 0.7rem;
+      border: 1px solid rgba(148,163,184,0.5);
+      padding: 0.45rem 0.55rem;
+      background: rgba(15,23,42,0.5);
+      margin-top: 0.5rem;
+    }
+    .lang-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 0.8rem;
+      margin-top: 0.35rem;
+    }
+    .lang-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.78rem;
+      margin-bottom: 0;
+      color: #e5e7eb;
+    }
+    .lang-row input[type="checkbox"] {
+      width: auto;
+      accent-color: #22c55e;
+      cursor: pointer;
+    }
+    .lang-hint {
+      font-size: 0.7rem;
+      color: #9ca3af;
+      margin-top: 0.2rem;
+    }
+
+    .preview-wrapper {
+      margin-top: 0.7rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0,1fr);
+      gap: 0.6rem;
+    }
+    @media (max-width: 900px) {
+      .preview-wrapper {
+        grid-template-columns: minmax(0,1fr);
+      }
+    }
+
+    .preview-box {
+      border-radius: 0.9rem;
+      overflow: hidden;
+      border: 1px dashed rgba(148,163,184,0.7);
+      background: #020617;
+      min-height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .preview-box-title {
+      position: absolute;
+      left: 0.6rem;
+      top: 0.45rem;
+      font-size: 0.72rem;
+      background: rgba(15,23,42,0.8);
+      padding: 0.08rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.5);
+      color: #e5e7eb;
+    }
+    .preview-box img {
+      max-width: 100%;
+      max-height: 340px;
+      object-fit: contain;
+      display: block;
+    }
+    .preview-placeholder {
+      font-size: 0.8rem;
+      color: #64748b;
+      text-align: center;
+      padding: 1rem;
+    }
+
+    .progress-wrap {
+      margin-top: 0.7rem;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #020617;
+      overflow: hidden;
+      border: 1px solid #4b5563;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #a3e635);
+      transition: width 0.18s ease-out;
+    }
+    .progress-text {
+      font-size: 0.76rem;
+      margin-top: 0.2rem;
+      color: #e5e7eb;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 280px;
+      max-height: 520px;
+      padding: 0.6rem 0.7rem;
+      border-radius: 0.85rem;
+      border: 1px solid #4b5563;
+      background: #020617;
+      color: #e5e7eb;
+      font-size: 0.82rem;
+      resize: vertical;
+      line-height: 1.4;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    footer {
+      font-size: 0.7rem;
+      color: #6b7280;
+      text-align: center;
+      padding: 0.5rem 0.6rem 0.9rem;
+    }
+
+    /* Fullscreen center screens (activation, expired, integrity) */
+    #activationScreen,
+    #expiredScreen,
+    #integrityScreen {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    #activationScreen .card,
+    #expiredScreen .card,
+    #integrityScreen .card {
+      max-width: 420px;
+      width: 100%;
+    }
+    .screen-title {
+      margin: 0 0 0.25rem;
+      font-size: 1.1rem;
+    }
+    .screen-sub {
+      font-size: 0.8rem;
+      color: #c7d2fe;
+      margin-bottom: 0.6rem;
+    }
+    .error-text {
+      font-size: 0.78rem;
+      color: #fecaca;
+      margin-top: 0.35rem;
+    }
+    .muted {
+      font-size: 0.74rem;
+      color: #9ca3af;
+      margin-top: 0.3rem;
+    }
+    .owner-section {
+      margin-top: 0.8rem;
+      padding-top: 0.6rem;
+      border-top: 1px dashed rgba(148,163,184,0.5);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ACTIVATION SCREEN -->
+<div id="activationScreen">
+  <div class="card">
+    <h2 class="screen-title">TrueBits OCR MAX – Activation</h2>
+    <div class="screen-sub">Enter your activation code to unlock the application.</div>
+
+    <form id="activationForm">
+      <label for="activationCode">Activation Code</label>
+      <input type="password" id="activationCode" autocomplete="off" />
+
+      <div class="row" style="margin-top:0.8rem;">
+        <button type="submit" class="btn">Activate</button>
+      </div>
+      <div id="activationError" class="error-text"></div>
+      <div class="muted">
+        Note: Once activated, this licence will be valid for one year from the activation date.
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- EXPIRED SCREEN -->
+<div id="expiredScreen">
+  <div class="card">
+    <h2 class="screen-title">Subscription Expired</h2>
+    <div class="screen-sub">
+      Please renew the subscription to continue using TrueBits OCR MAX.
+    </div>
+
+    <div class="muted" style="margin-bottom:0.4rem;">
+      Please renew the subscription. Call: <strong>9036301914</strong>
+    </div>
+
+    <div class="owner-section">
+      <div style="font-size:0.78rem; margin-bottom:0.3rem;">Owner Access</div>
+      <form id="ownerRenewForm">
+        <label for="ownerPassword">Owner Password</label>
+        <input type="password" id="ownerPassword" autocomplete="off" />
+        <div class="muted">Owner can extend subscription by 1 year.</div>
+
+        <div class="row" style="margin-top:0.7rem;">
+          <button type="submit" class="btn small">Renew for 1 Year</button>
+        </div>
+        <div id="ownerError" class="error-text"></div>
+        <div id="ownerInfo" class="muted"></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- INTEGRITY (TAMPER) SCREEN -->
+<div id="integrityScreen">
+  <div class="card">
+    <h2 class="screen-title">Integrity Error</h2>
+    <div class="screen-sub">
+      This copy of TrueBits OCR MAX appears to have been modified.
+    </div>
+    <div class="muted">
+      For security reasons, the application is locked.
+      <br />Please contact: <strong>9036301914</strong> for support or a fresh copy.
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP SCREEN -->
+<div id="appScreen" style="display:none;">
+  <header>
+    <div>
+      <h1>TrueBits OCR MAX Engine</h1>
+      <small>Multi-language dual-pass OCR with smart pre-processing (Phase 1).</small>
+    </div>
+    <div class="header-right">
+      <div><span class="pill">ENG + ಕನ್ನಡ + हिंदी + தமிழ் + తెలుగు + اُردو + മലയാളം</span></div>
+      <div>Designed by TrueBits Applications</div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid-2">
+      <!-- LEFT SIDE: IMAGE & SETTINGS -->
+      <section class="card">
+        <h2>1. Image & MAX Pre-Processing</h2>
+        <small>Load scan → select languages → auto clean + deskew + crop → dual-pass OCR.</small>
+
+        <div style="margin-top:0.7rem;">
+          <label for="fileInput">Scanned Page / Photo (JPG, PNG)</label>
+          <input type="file" id="fileInput" accept="image/*" />
+
+          <div class="row" style="margin-top:0.4rem;">
+            <span class="badge">On mobile, choose “Camera” to capture document.</span>
+          </div>
+
+          <!-- LANGUAGE GROUP -->
+          <div class="lang-group">
+            <label>Languages present on this page</label>
+            <div class="lang-row">
+              <label><input type="checkbox" class="langChk" value="eng" checked /> English</label>
+              <label><input type="checkbox" class="langChk" value="kan" /> Kannada</label>
+              <label><input type="checkbox" class="langChk" value="hin" /> Hindi</label>
+              <label><input type="checkbox" class="langChk" value="tam" /> Tamil</label>
+              <label><input type="checkbox" class="langChk" value="tel" /> Telugu</label>
+              <label><input type="checkbox" class="langChk" value="urd" /> Urdu</label>
+              <label><input type="checkbox" class="langChk" value="mal" /> Malayalam</label>
+            </div>
+            <div class="lang-hint">
+              Select only the languages actually printed on the page.
+              For government forms, usually “English + one regional language”.
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:0.7rem;">
+            <div style="flex:1 1 150px;">
+              <label for="engineMode">Engine Mode</label>
+              <select id="engineMode">
+                <option value="max">MAX (dual-pass, best of two)</option>
+                <option value="single">Standard (single pass)</option>
+                <option value="ai" disabled>AI Ultra (future hook)</option>
+              </select>
+            </div>
+            <div style="flex:1 1 150px;">
+              <label for="basePreprocessSelect">Base Pre-Processing</label>
+              <select id="basePreprocessSelect">
+                <option value="auto">Auto Clean + Deskew + Crop</option>
+                <option value="none">Original Image (no clean)</option>
+                <option value="grayscale">Grayscale</option>
+                <option value="bw">High Contrast B/W</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:0.7rem;">
+            <div style="flex:1 1 150px;">
+              <label for="thresholdRange">B/W Threshold (B/W modes)</label>
+              <input type="range" id="thresholdRange" min="60" max="220" value="140" />
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:0.7rem;">
+            <button class="btn" id="startBtn" disabled>▶ Run OCR MAX</button>
+            <button class="btn secondary small" id="clearBtn">Clear</button>
+            <span class="badge status-badge" id="statusBadge">Ready</span>
+          </div>
+        </div>
+
+        <div class="preview-wrapper">
+          <div class="preview-box">
+            <span class="preview-box-title">Original</span>
+            <span class="preview-placeholder" id="origPlaceholder">
+              No image loaded yet.<br>Choose a file to preview.
+            </span>
+            <img id="origImg" alt="Original preview" style="display:none;" />
+          </div>
+          <div class="preview-box">
+            <span class="preview-box-title">Processed (Phase 1)</span>
+            <span class="preview-placeholder" id="procPlaceholder">
+              Will be generated after pre-processing.
+            </span>
+            <img id="procImg" alt="Processed preview" style="display:none;" />
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-text" id="progressText">Progress: 0%</div>
+        </div>
+      </section>
+
+      <!-- RIGHT SIDE: TEXT RESULT -->
+      <section class="card">
+        <h2>2. Extracted Text</h2>
+        <small>Edit, copy, or download as .txt file.</small>
+
+        <div class="row" style="margin-top:0.7rem;">
+          <button class="btn secondary small" id="copyBtn">📋 Copy Text</button>
+          <button class="btn secondary small" id="downloadBtn">⬇ Download .txt</button>
+          <span class="badge" id="charsBadge">0 characters</span>
+        </div>
+
+        <textarea id="outputText" placeholder="OCR MAX result (multi-language) will appear here..."></textarea>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    TrueBits OCR MAX Engine • Phase 1: Auto clean, deskew, crop & contrast for near-print quality OCR.
+  </footer>
+</div>
+
+<script>
+  // ------- Licensing & Protection constants -------
+  const ACTIVATION_CODE = "7922691122691179";
+  const OWNER_PASSWORD = "Neson@123";
+  const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+  const LICENSE_KEY = "tb_ocr_max_license_v1";
+  const HASH_KEY = "tb_ocr_max_html_hash_v1";
+
+  const activationScreen = document.getElementById("activationScreen");
+  const expiredScreen = document.getElementById("expiredScreen");
+  const integrityScreen = document.getElementById("integrityScreen");
+  const appScreen = document.getElementById("appScreen");
+
+  const activationForm = document.getElementById("activationForm");
+  const activationCodeInput = document.getElementById("activationCode");
+  const activationError = document.getElementById("activationError");
+
+  const ownerRenewForm = document.getElementById("ownerRenewForm");
+  const ownerPasswordInput = document.getElementById("ownerPassword");
+  const ownerError = document.getElementById("ownerError");
+  const ownerInfo = document.getElementById("ownerInfo");
+
+  function showOnly(screenId) {
+    activationScreen.style.display = "none";
+    expiredScreen.style.display = "none";
+    integrityScreen.style.display = "none";
+    appScreen.style.display = "none";
+    if (screenId === "activation") activationScreen.style.display = "flex";
+    if (screenId === "expired") expiredScreen.style.display = "flex";
+    if (screenId === "integrity") integrityScreen.style.display = "flex";
+    if (screenId === "app") appScreen.style.display = "block";
+  }
+
+  function simpleHash(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+
+  function encodeLicense(obj) {
+    return btoa(JSON.stringify(obj));
+  }
+
+  function decodeLicense(str) {
+    try {
+      return JSON.parse(atob(str));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getLicense() {
+    const raw = localStorage.getItem(LICENSE_KEY);
+    if (!raw) return null;
+    const lic = decodeLicense(raw);
+    if (!lic || typeof lic.expiresOn !== "number" || typeof lic.activatedOn !== "number") {
+      localStorage.removeItem(LICENSE_KEY);
+      return null;
+    }
+    return lic;
+  }
+
+  function saveLicense(lic) {
+    localStorage.setItem(LICENSE_KEY, encodeLicense(lic));
+  }
+
+  function initIntegrityAndLicense() {
+    // Integrity check
+    const currentHtml = document.documentElement.innerHTML;
+    const currentHash = simpleHash(currentHtml.replace(/\s+/g, " "));
+    const storedHash = localStorage.getItem(HASH_KEY);
+
+    if (!storedHash) {
+      // First good run: store baseline
+      localStorage.setItem(HASH_KEY, currentHash);
+    } else if (storedHash !== currentHash) {
+      // Tamper detected: lock app (non-destructive)
+      localStorage.removeItem(LICENSE_KEY);
+      showOnly("integrity");
+      return;
+    }
+
+    // Licence check
+    const lic = getLicense();
+    if (!lic) {
+      showOnly("activation");
+      return;
+    }
+
+    if (Date.now() > lic.expiresOn) {
+      showOnly("expired");
+      const expiryDate = new Date(lic.expiresOn);
+      ownerInfo.textContent = "Current licence expired on: " + expiryDate.toDateString();
+    } else {
+      showOnly("app");
+    }
+  }
+
+  activationForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    activationError.textContent = "";
+    const code = (activationCodeInput.value || "").trim();
+    if (code !== ACTIVATION_CODE) {
+      activationError.textContent = "Invalid activation code.";
+      return;
+    }
+    const now = Date.now();
+    const lic = {
+      activatedOn: now,
+      expiresOn: now + ONE_YEAR_MS
+    };
+    saveLicense(lic);
+    activationCodeInput.value = "";
+    showOnly("app");
+  });
+
+  ownerRenewForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    ownerError.textContent = "";
+    ownerInfo.textContent = "";
+    const pw = (ownerPasswordInput.value || "").trim();
+    if (pw !== OWNER_PASSWORD) {
+      ownerError.textContent = "Incorrect owner password.";
+      return;
+    }
+    const now = Date.now();
+    const newLic = {
+      activatedOn: now,
+      expiresOn: now + ONE_YEAR_MS
+    };
+    saveLicense(newLic);
+    ownerPasswordInput.value = "";
+    ownerInfo.textContent = "Subscription renewed until: " + new Date(newLic.expiresOn).toDateString();
+    showOnly("app");
+  });
+
+  // ------- OCR APP LOGIC (same as Phase 1) -------
+
+  // DOM references for app
+  const fileInput = document.getElementById("fileInput");
+  const engineMode = document.getElementById("engineMode");
+  const basePreprocessSelect = document.getElementById("basePreprocessSelect");
+  const thresholdRange = document.getElementById("thresholdRange");
+  const startBtn = document.getElementById("startBtn");
+  const clearBtn = document.getElementById("clearBtn");
+  const langCheckboxes = document.querySelectorAll(".langChk");
+
+  const origImg = document.getElementById("origImg");
+  const origPlaceholder = document.getElementById("origPlaceholder");
+  const procImg = document.getElementById("procImg");
+  const procPlaceholder = document.getElementById("procPlaceholder");
+
+  const statusBadge = document.getElementById("statusBadge");
+  const progressFill = document.getElementById("progressFill");
+  const progressText = document.getElementById("progressText");
+
+  const outputText = document.getElementById("outputText");
+  const copyBtn = document.getElementById("copyBtn");
+  const downloadBtn = document.getElementById("downloadBtn");
+  const charsBadge = document.getElementById("charsBadge");
+
+  let originalDataUrl = null;
+  let isRunning = false;
+
+  function setStatus(text, mode = "idle") {
+    statusBadge.textContent = text;
+    if (mode === "idle") {
+      statusBadge.style.background = "rgba(37,99,235,0.16)";
+      statusBadge.style.color = "#bfdbfe";
+      statusBadge.style.borderColor = "rgba(129,140,248,0.8)";
+    } else if (mode === "running") {
+      statusBadge.style.background = "rgba(34,197,94,0.16)";
+      statusBadge.style.color = "#bbf7d0";
+      statusBadge.style.borderColor = "rgba(52,211,153,0.9)";
+    } else if (mode === "error") {
+      statusBadge.style.background = "rgba(248,113,113,0.2)";
+      statusBadge.style.color = "#fecaca";
+      statusBadge.style.borderColor = "rgba(248,113,113,0.9)";
+    }
+  }
+
+  function setProgress(pct, msg) {
+    const v = Math.max(0, Math.min(100, pct || 0));
+    progressFill.style.width = v + "%";
+    progressText.textContent = "Progress: " + v.toFixed(0) + "% " + (msg ? "— " + msg : "");
+  }
+
+  function updateCharsBadge() {
+    const len = outputText.value.length;
+    charsBadge.textContent = len + " characters";
+  }
+
+  function getSelectedLangString() {
+    const codes = [];
+    langCheckboxes.forEach(chk => {
+      if (chk.checked) codes.push(chk.value);
+    });
+    if (codes.length === 0) {
+      codes.push("eng");
+    }
+    return codes.join("+");
+  }
+
+  function resetView() {
+    originalDataUrl = null;
+    origImg.src = "";
+    procImg.src = "";
+    origImg.style.display = "none";
+    procImg.style.display = "none";
+    origPlaceholder.style.display = "block";
+    procPlaceholder.style.display = "block";
+    outputText.value = "";
+    updateCharsBadge();
+    setStatus("Ready", "idle");
+    setProgress(0, "");
+    isRunning = false;
+    startBtn.disabled = true;
+  }
+
+  resetView();
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    if (!file) {
+      resetView();
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      alert("Please select a valid image file (JPG, PNG, etc.).");
+      fileInput.value = "";
+      resetView();
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      originalDataUrl = e.target.result;
+      origImg.src = originalDataUrl;
+      origImg.style.display = "block";
+      origPlaceholder.style.display = "none";
+      procImg.style.display = "none";
+      procPlaceholder.style.display = "block";
+      outputText.value = "";
+      updateCharsBadge();
+      setStatus("Image loaded. Select languages and run OCR MAX.", "idle");
+      setProgress(0, "");
+      startBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Rotate a canvas by a small angle
+  function rotateCanvas(srcCanvas, angleDeg) {
+    const angle = angleDeg * Math.PI / 180;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+
+    const w = srcCanvas.width;
+    const h = srcCanvas.height;
+
+    const newW = Math.abs(w * cos) + Math.abs(h * sin);
+    const newH = Math.abs(w * sin) + Math.abs(h * cos);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = newW;
+    canvas.height = newH;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, newW, newH);
+
+    ctx.translate(newW / 2, newH / 2);
+    ctx.rotate(angle);
+    ctx.drawImage(srcCanvas, -w / 2, -h / 2);
+
+    return canvas;
+  }
+
+  function scoreSkew(canvas) {
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+
+    const rowSums = new Array(h).fill(0);
+    for (let y = 0; y < h; y++) {
+      let sum = 0;
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const v = d[idx];
+        sum += (255 - v);
+      }
+      rowSums[y] = sum;
+    }
+
+    let mean = 0;
+    for (let i = 0; i < h; i++) mean += rowSums[i];
+    mean /= h || 1;
+
+    let varSum = 0;
+    for (let i = 0; i < h; i++) {
+      const diff = rowSums[i] - mean;
+      varSum += diff * diff;
+    }
+
+    return varSum / (h || 1);
+  }
+
+  function deskewAndCropCanvas(bwCanvas) {
+    const angleRange = 3;
+    const angleStep = 1;
+    let bestScore = -Infinity;
+    let bestAngle = 0;
+
+    for (let ang = -angleRange; ang <= angleRange; ang += angleStep) {
+      const rotated = rotateCanvas(bwCanvas, ang);
+      const s = scoreSkew(rotated);
+      if (s > bestScore) {
+        bestScore = s;
+        bestAngle = ang;
+      }
+    }
+
+    const deskewed = rotateCanvas(bwCanvas, bestAngle);
+
+    const ctx = deskewed.getContext("2d");
+    const w = deskewed.width;
+    const h = deskewed.height;
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+
+    let minX = w, maxX = -1, minY = h, maxY = -1;
+    const threshold = 245;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const v = d[idx];
+        if (v < threshold) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX < minX || maxY < minY) {
+      return deskewed;
+    }
+
+    const cropW = maxX - minX + 4;
+    const cropH = maxY - minY + 4;
+    const cropped = document.createElement("canvas");
+    cropped.width = cropW;
+    cropped.height = cropH;
+    const cctx = cropped.getContext("2d");
+    cctx.fillStyle = "#ffffff";
+    cctx.fillRect(0, 0, cropW, cropH);
+    cctx.drawImage(deskewed, minX - 2, minY - 2, cropW, cropH, 0, 0, cropW, cropH);
+
+    return cropped;
+  }
+
+  function preprocessImage(dataUrl, mode, thresholdVal) {
+    if (!dataUrl || mode === "none") {
+      return Promise.resolve(dataUrl);
+    }
+
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+
+        const maxDim = 2200;
+        let w = img.width;
+        let h = img.height;
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(img, 0, 0, w, h);
+
+        if (mode === "grayscale" || mode === "bw" || mode === "auto") {
+          let imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i];
+            const g = d[i+1];
+            const b = d[i+2];
+            const v = 0.299*r + 0.587*g + 0.114*b;
+            d[i] = d[i+1] = d[i+2] = v;
+          }
+
+          let min = 255, max = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const v = d[i];
+            if (v < min) min = v;
+            if (v > max) max = v;
+          }
+          const range = max - min || 1;
+          for (let i = 0; i < d.length; i += 4) {
+            let v = (d[i] - min) * (255 / range);
+            v = Math.pow(v / 255, 0.9) * 255;
+            d[i] = d[i+1] = d[i+2] = v;
+          }
+
+          if (mode === "bw" || mode === "auto") {
+            let t = thresholdVal || 140;
+            if (mode === "auto") {
+              t = min + range * 0.55;
+            }
+            for (let i = 0; i < d.length; i += 4) {
+              const v = d[i];
+              const b = v > t ? 255 : 0;
+              d[i] = d[i+1] = d[i+2] = b;
+            }
+          }
+
+          ctx.putImageData(imgData, 0, 0);
+
+          if (mode === "auto" || mode === "bw") {
+            const bwCanvas = document.createElement("canvas");
+            bwCanvas.width = canvas.width;
+            bwCanvas.height = canvas.height;
+            const bctx = bwCanvas.getContext("2d");
+            bctx.drawImage(canvas, 0, 0);
+
+            const finalDoc = deskewAndCropCanvas(bwCanvas);
+            resolve(finalDoc.toDataURL("image/png"));
+            return;
+          }
+        }
+
+        resolve(canvas.toDataURL("image/png"));
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  async function runTesseractOCR(imageDataUrl, labelForLog) {
+    const lang = getSelectedLangString();
+    setStatus("Running OCR (" + labelForLog + ") ...", "running");
+
+    return Tesseract.recognize(imageDataUrl, lang, {
+      logger: m => {
+        if (m.status === "recognizing text") {
+          const pct = 40 + m.progress * 60;
+          setProgress(pct, "Recognizing " + labelForLog);
+        } else if (m.status === "loading tesseract core") {
+          setProgress(10, "Loading core (" + labelForLog + ")");
+        } else if (m.status === "initializing tesseract") {
+          setProgress(20, "Initializing (" + labelForLog + ")");
+        } else if (m.status === "loading language traineddata") {
+          setProgress(30, "Loading language data (" + lang + ")");
+        }
+      }
+    });
+  }
+
+  async function runAIOCREngine(imageDataUrl) {
+    setStatus("AI Ultra not wired. Using Tesseract fallback.", "error");
+    return runTesseractOCR(imageDataUrl, "AI-fallback");
+  }
+
+  function scoreText(text) {
+    const len = text.length;
+    if (!len) return 0;
+    const letters = (text.match(/[\p{L}\p{N}]/gu) || []).length;
+    const weird = (text.match(/[@#$%^*_+={}|<>~]/g) || []).length;
+    return letters - weird * 2;
+  }
+
+  startBtn.addEventListener("click", async () => {
+    if (!originalDataUrl || isRunning) return;
+
+    isRunning = true;
+    startBtn.disabled = true;
+    outputText.value = "";
+    updateCharsBadge();
+    setProgress(1, "Preparing image");
+    setStatus("Pre-processing image (Phase 1)...", "running");
+
+    try {
+      const mode = basePreprocessSelect.value;
+      const thr = Number(thresholdRange.value) || 140;
+      const engMode = engineMode.value;
+
+      const baseProcessed = await preprocessImage(
+        originalDataUrl,
+        mode === "none" ? "none" : (mode === "auto" ? "auto" : mode),
+        thr
+      );
+
+      if (baseProcessed) {
+        procImg.src = baseProcessed;
+        procImg.style.display = "block";
+        procPlaceholder.style.display = "none";
+      } else {
+        procImg.style.display = "none";
+        procPlaceholder.style.display = "block";
+      }
+
+      let finalText = "";
+
+      if (engMode === "single") {
+        const result = await runTesseractOCR(baseProcessed || originalDataUrl, "single");
+        finalText = (result && result.data && result.data.text) ? result.data.text.trim() : "";
+      } else if (engMode === "max") {
+        setProgress(15, "Preparing dual images");
+
+        const v1 = await preprocessImage(originalDataUrl, "auto", thr);
+        const v2 = await preprocessImage(originalDataUrl, "bw", thr);
+
+        const res1 = await runTesseractOCR(v1 || originalDataUrl, "pass 1");
+        const text1 = (res1 && res1.data && res1.data.text) ? res1.data.text.trim() : "";
+
+        const res2 = await runTesseractOCR(v2 || originalDataUrl, "pass 2");
+        const text2 = (res2 && res2.data && res2.data.text) ? res2.data.text.trim() : "";
+
+        const s1 = scoreText(text1);
+        const s2 = scoreText(text2);
+
+        console.log("OCR MAX – pass1 score:", s1, "len", text1.length);
+        console.log("OCR MAX – pass2 score:", s2, "len", text2.length);
+
+        finalText = s2 > s1 ? text2 : text1;
+      } else if (engMode === "ai") {
+        const result = await runAIOCREngine(baseProcessed || originalDataUrl);
+        finalText = (result && result.data && result.data.text) ? result.data.text.trim() : "";
+      }
+
+      finalText = (finalText || "")
+        .replace(/[ \t]{3,}/g, "  ")
+        .replace(/\n{3,}/g, "\n\n");
+
+      outputText.value = finalText;
+      updateCharsBadge();
+      setProgress(100, "Completed");
+      setStatus("OCR MAX completed.", "idle");
+    } catch (err) {
+      console.error(err);
+      setStatus("Error: " + (err.message || "OCR failed"), "error");
+    } finally {
+      isRunning = false;
+      startBtn.disabled = !originalDataUrl;
+    }
+  });
+
+  clearBtn.addEventListener("click", () => {
+    fileInput.value = "";
+    resetView();
+  });
+
+  outputText.addEventListener("input", updateCharsBadge);
+
+  copyBtn.addEventListener("click", async () => {
+    if (!outputText.value.trim()) {
+      alert("No text to copy.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(outputText.value);
+      setStatus("Text copied to clipboard.", "idle");
+    } catch {
+      setStatus("Clipboard access blocked by browser.", "error");
+    }
+  });
+
+  downloadBtn.addEventListener("click", () => {
+    if (!outputText.value.trim()) {
+      alert("No text to download.");
+      return;
+    }
+    const blob = new Blob([outputText.value], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "truebits_ocr_max_" + Date.now() + ".txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setStatus("Text file downloaded.", "idle");
+  });
+
+  // Init on load
+  initIntegrityAndLicense();
+</script>
+</body>
+</html>
